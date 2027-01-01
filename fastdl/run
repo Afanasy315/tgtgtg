@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+base=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+export PATH="$base/.venv/bin:$PATH"
+export PYTHONPATH="$base${PYTHONPATH:+:$PYTHONPATH}"
+export FASTDL_OUTPUT="${FASTDL_OUTPUT:-$base/downloads}"
+export FASTDL_CACHE="${FASTDL_CACHE:-$base/.cache}"
+# ./run подхватывает профиль этого компьютера. При импорте из Python укажите
+# FastDL(config="routes.local.toml") или передайте путь через FASTDL_CONFIG.
+if [ -f "$base/routes.local.toml" ] && [ -z "${FASTDL_CONFIG+x}" ]; then
+    export FASTDL_CONFIG="$base/routes.local.toml"
+fi
+exec python3 -P -m fastdl "$@"

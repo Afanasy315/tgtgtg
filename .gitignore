@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+data/
+/downloads/
+/exports/
+*.session*
+*.sqlite*
+*.db*
+.pytest_cache/
+.ruff_cache/
+/examcards/site/.openai/
+cookies*.txt
+*.cookies

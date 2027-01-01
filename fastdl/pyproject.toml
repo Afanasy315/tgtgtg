@@ -1,0 +1,18 @@
+[build-system]
+requires = ["uv_build>=0.9,<0.15"]
+build-backend = "uv_build"
+
+[project]
+name = "fastdl-media"
+version = "0.3.0"
+description = "Загрузка отдельных открытых записей с выбором сети по сервису"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["yt-dlp[default,pin-curl-cffi]==2026.12.12", "curl-cffi==0.17.0"]
+
+[project.scripts]
+fastdl = "fastdl.__main__:main"
+
+[tool.uv.build-backend]
+module-name = "fastdl"
+module-root = ""

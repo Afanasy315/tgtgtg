@@ -1,0 +1,12 @@
+.tools/
+.venv/
+.cache/
+downloads/
+__pycache__/
+
+cookies*.txt
+*.cookies
+routes.local.toml
+.env
+dist/
+*.egg-info/
