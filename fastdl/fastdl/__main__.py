@@ -60,11 +60,19 @@ def run_one(client, url, args):
     label = 'Ссылка'
     try:
         label = service(url)
+        search = args.short_form and label == 'Spotify' and args.rss is None
         label += f' [{client.route_for(url)}]'
         if args.rss:
             label += f" · RSS [{select(client._routes, 'RSS').label}]"
         if args.command == 'routes':
             print(label)
+            return True
+        elif args.command == 'links' or search:
+            if search:
+                print('Spotify не выдаёт аудиофайл. Ищу страницы релиза для прослушивания.', file=sys.stderr)
+            links = client.links(url)
+            pages = '\n'.join(f'  {name}  {link}' for name, link in links.items())
+            print(f'{label} · {track_id(url)} · найдено площадок {len(links)}\n{pages}', flush=True)
             return True
         elif args.command == 'get':
             with TerminalProgress(enabled=not args.no_progress) as hook:
@@ -72,11 +80,6 @@ def run_one(client, url, args):
                                          rss=args.rss, progress_hook=hook)
         elif args.command == 'formats':
             result = client.formats(url, cookies=args.cookies, rss=args.rss)
-        elif args.command == 'links':
-            links = client.links(url)
-            pages = '\n'.join(f'  {name}  {link}' for name, link in links.items())
-            print(f'{label} · {track_id(url)} · найдено площадок {len(links)}\n{pages}', flush=True)
-            return True
         elif args.command == 'check':
             result = client.check(url)
         else:
@@ -90,14 +93,15 @@ def run_one(client, url, args):
 
 def main():
     parser = argparse.ArgumentParser(
-        prog='fastdl', description=__doc__, usage='fastdl КОМАНДА [ПАРАМЕТРЫ] [ССЫЛКА ...]',
+        prog='fastdl', description=__doc__, usage='fastdl [КОМАНДА] [ПАРАМЕТРЫ] [ССЫЛКА ...]',
         formatter_class=argparse.RawDescriptionHelpFormatter, add_help=False,
-        epilog='Примеры\n  fastdl routes\n  fastdl formats URL\n  fastdl get URL\n  fastdl get -N 4 -o downloads URL')
+        epilog='Примеры\n  fastdl URL\n  fastdl routes\n  fastdl formats URL\n  fastdl get -N 4 -o downloads URL')
     parser._positionals.title = 'Команды'
     parser._optionals.title = 'Параметры'
     parser.add_argument('-h', '--help', action='help', help='показать справку')
-    parser.add_argument('command', choices=('routes', 'check', 'info', 'links', 'formats', 'get'),
-                        metavar='КОМАНДА', help='get — скачать, formats — показать качество, info — узнать название, '
+    parser.add_argument('command', metavar='КОМАНДА или URL',
+                        help='по умолчанию get, для трека Spotify — links. '
+                        'get — скачать, formats — показать качество, info — узнать название, '
                         'links — найти страницы релиза по ссылке Spotify, '
                         'routes — показать маршруты, check — проверить доступ')
     parser.add_argument('urls', nargs='*', metavar='URL', help='одна или несколько ссылок в кавычках')
@@ -111,6 +115,12 @@ def main():
     parser.add_argument('--cookies', type=Path, metavar='FILE', help='ваш локальный файл Netscape для formats и get')
     parser.add_argument('--rss', metavar='URL', help='публичная RSS-лента автора для разговорного выпуска')
     args = parser.parse_intermixed_args()
+    args.short_form = args.command.lower().startswith(('https://', 'http://', 'spotify:track:'))
+    if args.short_form:
+        args.urls.insert(0, args.command)
+        args.command = 'get'
+    elif args.command not in ('routes', 'check', 'info', 'links', 'formats', 'get'):
+        parser.error('ожидается ссылка или команда routes, check, info, links, formats, get')
     if args.command not in ('check', 'routes') and not args.urls:
         parser.error('нужна хотя бы одна ссылка')
     if (args.audio or args.format_id is not None) and args.command != 'get':

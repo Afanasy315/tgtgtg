@@ -1,7 +1,7 @@
 import io
 import os
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
 from curl_cffi.requests import Response
@@ -83,3 +83,12 @@ class ReleaseLinksTests(unittest.TestCase):
             self.assertEqual(main(), 0)
         for value in ('Amazon Music', AMAZON, 'Apple Music', APPLE, 'Яндекс Музыка', YANDEX):
             self.assertIn(value, out.getvalue())
+
+    def test_bare_spotify_link_finds_release_without_claiming_a_download(self):
+        with patch.dict(os.environ, {}, clear=True), patch('fastdl.__main__.project_config', return_value=None), \
+                patch('sys.argv', ['fastdl', SPOTIFY]), patch.object(FastDL, 'download') as save, \
+                redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(main(), 0)
+        self.assertIn(AMAZON, out.getvalue())
+        self.assertIn('не выдаёт аудиофайл', err.getvalue())
+        save.assert_not_called()

@@ -61,6 +61,40 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(two.route_for(SC), 'system')
         self.assertNotIn('secret', repr(one._routes))
 
+    def test_cli_url_is_equivalent_to_get(self):
+        with patch('fastdl.__main__.project_config', return_value=None), \
+                patch.object(FastDL, 'download', return_value=Download(Path('sample.m4a'))) as save, \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            for args in (['get', SC], [SC]):
+                with patch('sys.argv', ['fastdl', *args]):
+                    self.assertEqual(main(), 0)
+            self.assertEqual(save.call_count, 2)
+            self.assertEqual(save.call_args.args, (SC,))
+            self.assertEqual(save.call_args_list[0], save.call_args_list[1])
+
+    def test_cli_short_form_accepts_options_before_and_after_url(self):
+        with patch('fastdl.__main__.project_config', return_value=None), \
+                patch.object(FastDL, 'download', autospec=True, return_value=Download(Path('sample.m4a'))) as save, \
+                patch('sys.argv', ['fastdl', '-o', 'recordings', SC, '-N', '3', '-a']), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(main(), 0)
+        save.assert_called_once()
+        client, url = save.call_args.args
+        self.assertEqual((client.output, client.fragments, url), (Path('recordings').absolute(), 3, SC))
+        self.assertTrue(save.call_args.kwargs['audio'])
+
+    def test_cli_info_and_misspelled_command_never_download(self):
+        with patch('fastdl.__main__.project_config', return_value=None), patch.object(FastDL, 'download') as save, \
+                patch.object(FastDL, 'info', return_value='NASA') as info, \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            with patch('sys.argv', ['fastdl', 'info', SC]):
+                self.assertEqual(main(), 0)
+            info.assert_called_once_with(SC)
+            with patch('sys.argv', ['fastdl', 'egt', SC]), self.assertRaises(SystemExit) as error:
+                main()
+            self.assertEqual(error.exception.code, 2)
+            save.assert_not_called()
+
     def test_cli_uses_its_project_profile_and_respects_overrides(self):
         with TemporaryDirectory() as tmp, patch('socket.if_nametoindex', return_value=2):
             root = Path(tmp)
