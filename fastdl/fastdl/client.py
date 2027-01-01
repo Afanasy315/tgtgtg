@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 from curl_cffi import CurlInfo, requests
 
+from .links import TRACK_URI, find_links
 from .routing import RU, FastDLError, load_routes, select
 
 DEFAULT_FRAGMENTS = 12
@@ -35,6 +36,8 @@ USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Ge
 def service(url):
     if not isinstance(url, str):
         raise ValueError('Нужна ссылка в виде строки')
+    if TRACK_URI.fullmatch(url):
+        return 'Spotify'
     p = urlsplit(url)
     if (p.scheme not in ('https', 'http') or p.username is not None or p.port is not None
             or '\\' in url or any(c.isspace() or not c.isprintable() for c in url)):
@@ -208,6 +211,15 @@ class FastDL:
         """Получить название без сохранения записи."""
         return self._run('info', url)
 
+    def links(self, url: str) -> dict[str, str]:
+        """Найти страницы релиза по ссылке Spotify или spotify:track:ID.
+
+        Словарь содержит названия площадок и ссылки для прослушивания. Только
+        ID трека отправляется Songlink и artist.tools через маршрут spotify.
+        Аудио не запрашивается. Для бота используйте await asyncio.to_thread(client.links, url).
+        """
+        return self._run('links', url)
+
     def formats(self, url: str, *, cookies: str | Path | None = None, rss: str | None = None) -> Formats:
         """Вернуть название и варианты записи. У каждого элемента результата .formats есть .id и .description."""
         return self._run('formats', url, cookies=cookies, rss=rss)
@@ -236,7 +248,13 @@ class FastDL:
             raise FastDLError('Для RSS нужен адрес ленты без cookies, выбора формата и режима аудио')
         try:
             site = service(url)
+            if command == 'links' and site != 'Spotify':
+                raise ValueError('Для links нужна ссылка на отдельный трек Spotify')
+            if uri := TRACK_URI.fullmatch(url):
+                url = f'https://open.spotify.com/track/{uri[1]}'
             route = select(self._routes, site)
+            if command == 'links':
+                return find_links(url, route, USER_AGENT)
             args = _Request(command, self.output, self.fragments, audio, format_id,
                             Path(cookies).expanduser() if cookies is not None else None, rss, progress_hook)
             if rss:
@@ -249,7 +267,10 @@ class FastDL:
             if site in EXTRACTORS:
                 from .media import extract
                 return extract(EXTRACTORS[site], url, route, args)
-            if site in ('VK Музыка', 'Spotify', 'Яндекс Музыка'):
+            if site == 'Spotify':
+                raise FastDLError('Аудиофайл трека Spotify недоступен. Для поиска релиза используйте links, '
+                                  'для разговорного выпуска укажите --rss с лентой издателя')
+            if site in ('VK Музыка', 'Яндекс Музыка'):
                 raise FastDLError('У этой страницы нет поддерживаемой прямой загрузки. Для треков доступна команда info')
             raise FastDLError('Укажите ссылку на видео, клип или отдельный пост VK')
         except (ValueError, OSError, requests.RequestsError) as exc:

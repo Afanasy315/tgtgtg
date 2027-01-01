@@ -8,6 +8,7 @@ from pathlib import Path
 from time import perf_counter
 
 from .client import DEFAULT_FRAGMENTS, PAGES, Download, FastDL, Formats, clean, safe_error, service
+from .links import track_id
 from .progress import TerminalProgress, format_size
 from .routing import FastDLError, select
 
@@ -71,6 +72,11 @@ def run_one(client, url, args):
                                          rss=args.rss, progress_hook=hook)
         elif args.command == 'formats':
             result = client.formats(url, cookies=args.cookies, rss=args.rss)
+        elif args.command == 'links':
+            links = client.links(url)
+            pages = '\n'.join(f'  {name}  {link}' for name, link in links.items())
+            print(f'{label} · {track_id(url)} · найдено площадок {len(links)}\n{pages}', flush=True)
+            return True
         elif args.command == 'check':
             result = client.check(url)
         else:
@@ -90,8 +96,9 @@ def main():
     parser._positionals.title = 'Команды'
     parser._optionals.title = 'Параметры'
     parser.add_argument('-h', '--help', action='help', help='показать справку')
-    parser.add_argument('command', choices=('routes', 'check', 'info', 'formats', 'get'),
+    parser.add_argument('command', choices=('routes', 'check', 'info', 'links', 'formats', 'get'),
                         metavar='КОМАНДА', help='get — скачать, formats — показать качество, info — узнать название, '
+                        'links — найти страницы релиза по ссылке Spotify, '
                         'routes — показать маршруты, check — проверить доступ')
     parser.add_argument('urls', nargs='*', metavar='URL', help='одна или несколько ссылок в кавычках')
     parser.add_argument('--config', type=Path, help='файл TOML с таблицей [routes]')

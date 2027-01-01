@@ -21,7 +21,7 @@
 Установите готовый файл в окружение своего проекта. Команду запускайте в каталоге с файлом.
 
 ```bash
-python -m pip install ./fastdl_media-0.3.0-py3-none-any.whl
+python -m pip install ./fastdl_media-0.4.0-py3-none-any.whl
 fastdl routes
 ```
 
@@ -51,6 +51,7 @@ except FastDLError as error:
 | `client.route_for(url)` | Строку с маршрутом без логина и пароля. Сетевых запросов нет |
 | `client.check(url)` | Строку с HTTP-статусом, временем DNS и заголовком страницы |
 | `client.info(url)` | Название записи |
+| `client.links(url)` | Словарь с названиями площадок и страницами релиза по ссылке Spotify |
 | `client.formats(url)` | Объект с полями `title` и `formats`. У каждого формата есть `id` и `description` |
 | `client.download(url, format_id="hls_aac_96k")` | Объект с абсолютным путём `path`, признаком `cached` и, при наличии, временами `extract_seconds` и `download_seconds` |
 
@@ -162,6 +163,26 @@ fastdl get -f m3u8-722-1 'https://rutube.ru/video/148661f71c12dea03c852dd8af8f02
 | VK Музыка | Напрямую | `vk.com/music` перенаправил на вход, а `music.vk.com` показал страницу подписки. |
 
 Загрузка треков из подписок Spotify, Яндекс Музыки и VK Музыки не поддерживается. Для этих ссылок `info` читает доступные публичные данные. Плейлисты и прямые эфиры не поддерживаются.
+
+### Где ещё вышел трек из Spotify
+
+Укажите ссылку из меню «Поделиться» или URI вида `spotify:track:ID`. Команда показывает страницы релиза для прослушивания. Она работает без авторизации и без локальной папки с треками.
+
+```bash
+fastdl links 'https://open.spotify.com/track/0tgVpDi06FyKpA1z0VMD4v'
+```
+
+```python
+from fastdl import FastDL
+
+client = FastDL()
+for platform, link in client.links("spotify:track:0tgVpDi06FyKpA1z0VMD4v").items():
+    print(platform, link)
+```
+
+FastDL отправляет только ID трека в [Songlink](https://odesli.co/) и [artist.tools](https://www.artist.tools/song-link-finder) по маршруту `spotify`. Параметр `si` и cookies остаются на устройстве. Команда читает публичные HTML-страницы, не запускает yt-dlp и не скачивает музыку. При сбое одного каталога она использует второй. Для одного сервиса выводится одна ссылка, при расхождении предпочтение отдаётся Songlink.
+
+Каталоги иногда пропускают релизы и путают версии. Перед публикацией ссылки сверьте исполнителя и издание. Совпадение ID проверяется на странице каталога, доступность воспроизведения в конкретной стране не проверяется. Для короткой ссылки `spotify.link` сначала откройте её в браузере и скопируйте полный адрес трека.
 
 ### Разговорные выпуски из RSS издателя
 
